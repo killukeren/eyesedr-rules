@@ -30,6 +30,24 @@ sha=$(grep '^rules:' eyesedr-rules/SHA256SUMS | sed 's/.*sha256 //')
 `--expect-rules-sha` takes a hex prefix (min 8 chars) and exits with code 2 on mismatch,
 so a modified ruleset cannot be used silently.
 
+
+## Fetch without git
+
+The scanner can download this data pack by itself and verify it:
+
+```bash
+/usr/local/bin/eyesedr fetch \
+  --repo killukeren/eyesedr-rules \
+  --ref  <tag-or-commit> \
+  --dest /opt/eyessedr-data \
+  --expect-rules-sha <hex-prefix>
+```
+
+It reads the repository tree, downloads only `rules/`, `wpcore/`, `VERSION`,
+`SHA256SUMS`, then checks every file hash and the combined fingerprint; on any mismatch it
+exits 2 and leaves the folder untouched. Needs `curl` on the host. Pin a commit SHA for
+reproducibility (raw CDN may lag a few minutes behind a freshly moved tag).
+
 ## Contents
 
 | Path | Meaning |
