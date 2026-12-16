@@ -48,6 +48,18 @@ It reads the repository tree, downloads only `rules/`, `wpcore/`, `VERSION`,
 exits 2 and leaves the folder untouched. Needs `curl` on the host. Pin a commit SHA for
 reproducibility (raw CDN may lag a few minutes behind a freshly moved tag).
 
+
+## One-shot install
+
+```bash
+/usr/local/bin/eyesedr install --repo killukeren/eyesedr-rules --ref <commit>
+# data -> /opt/eyessedr/{rules,wpcore}, verified against SHA256SUMS
+/usr/local/bin/eyesedr /var/www/site --min high
+```
+
+The scanner resolves `rules/` and `wpcore/` automatically (`$EYESEDR_DATA`, `/opt/eyessedr`,
+then paths next to the binary), so no flags are needed after installing.
+
 ## Contents
 
 | Path | Meaning |
