@@ -54,15 +54,35 @@ def main():
     with open(os.path.join(root, "VERSION"), "w", encoding="utf-8") as fh:
         fh.write(a.version + "\n")
 
+    # salin wpcore/ (manifest core + plugin/tema) bila ada di sumber
+    src_wp = os.path.join(os.path.dirname(src), "wpcore")
+    dst_wp = os.path.join(root, "wpcore")
+    wp_files = []
+    if os.path.isdir(src_wp):
+        for b, _, fs in os.walk(src_wp):
+            for f in fs:
+                if f.lower() == "readme.md":
+                    continue
+                s = os.path.join(b, f)
+                rel = os.path.relpath(s, src_wp)
+                d = os.path.join(dst_wp, rel)
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copyfile(s, d)
+                wp_files.append(d)
+    os.makedirs(dst_wp, exist_ok=True)
+
     count, fp = fingerprint(copied)
     lines = ["# sha256 per file", ""]
     for p in copied:
         h = hashlib.sha256(open(p, "rb").read()).hexdigest()
         lines.append("%s  rules/%s" % (h, os.path.basename(p)))
+    for p in sorted(wp_files):
+        h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        lines.append("%s  wpcore/%s" % (h, os.path.relpath(p, dst_wp).replace("\\", "/")))
     lines += ["", "# fingerprint gabungan (kunci --expect-rules-sha)", "rules: %d rule | sha256 %s" % (count, fp), ""]
     with open(os.path.join(root, "SHA256SUMS"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
-    print("synced %d files, version %s, fingerprint %s" % (len(copied), a.version, fp))
+    print("synced %d rules + %d manifest files, version %s, fingerprint %s" % (len(copied), len(wp_files), a.version, fp))
     return 0
 
 

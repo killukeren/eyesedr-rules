@@ -80,12 +80,34 @@ def main():
                 if want != fp:
                     errors.append("SHA256SUMS fingerprint %s != computed %s (run tools/sync.py)" % (want, fp))
 
+    # wpcore manifests (opsional): harus JSON dengan field "files"
+    import json
+    wp = os.path.join(root, "wpcore")
+    manifests = 0
+    if os.path.isdir(wp):
+        for b, _, fs in os.walk(wp):
+            for f in fs:
+                if not f.endswith(".json"):
+                    continue
+                path = os.path.join(b, f)
+                try:
+                    doc = json.load(open(path, encoding="utf-8"))
+                except Exception as e:
+                    errors.append("wpcore/%s: invalid json (%s)" % (f, e)); continue
+                files = doc.get("files") if isinstance(doc, dict) else None
+                if not isinstance(files, dict) or not files:
+                    errors.append("wpcore/%s: missing non-empty 'files' map" % f)
+                elif not all(isinstance(v, str) and len(v) >= 32 for v in files.values()):
+                    errors.append("wpcore/%s: values must be hex digests" % f)
+                else:
+                    manifests += 1
+
     if errors:
         print("FAIL (%d):" % len(errors))
         for e in errors[:40]:
             print("  -", e)
         return 1
-    print("ok: %d rules, %d files, fingerprint %s" % (count, len(paths), fp))
+    print("ok: %d rules, %d rule files, %d manifests, fingerprint %s" % (count, len(paths), manifests, fp))
     return 0
 
 

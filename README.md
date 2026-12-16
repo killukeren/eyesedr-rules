@@ -1,71 +1,98 @@
 # eyesedr-rules
 
-Ruleset untuk [EyesEDR](https://github.com/k1l1337/eyesedr) — read-only web EDR.
-Rules di sini adalah **data**, bukan kode: binary tidak perlu di-rebuild untuk memakai versi baru.
+Data pack for EyesEDR — read-only web EDR.
 
-## Pakai
+This repository contains **data only**: detection rules (YAML) and checksum manifests
+(`wpcore/`). No binary, no scanner source. Updating it is a `git pull`; nothing to rebuild.
+
+## Use
 
 ```bash
 git clone https://github.com/k1l1337/eyesedr-rules.git
-/usr/local/bin/eyesedr /var/www/situs --rules ./eyesedr-rules/rules
+
+/usr/local/bin/eyesedr /var/www/site \
+  --rules  ./eyesedr-rules/rules \
+  --wpcore ./eyesedr-rules/wpcore
 ```
 
-Atau pin ke versi tertentu + cocokkan sidik jari:
+Pin a release and verify the rule fingerprint:
 
 ```bash
 git -C eyesedr-rules checkout v2026.12.16
 sha=$(grep '^rules:' eyesedr-rules/SHA256SUMS | sed 's/.*sha256 //')
-/usr/local/bin/eyesedr /var/www/situs --rules eyesedr-rules/rules \
+
+/usr/local/bin/eyesedr /var/www/site \
+  --rules ./eyesedr-rules/rules \
+  --wpcore ./eyesedr-rules/wpcore \
   --expect-rules-sha "$sha"
 ```
 
-`--expect-rules-sha` menerima prefix ≥8 hex; kalau tidak cocok, biner berhenti dengan exit 2.
-Jadi rules yang diambil dari GitHub tidak bisa diganti diam-diam tanpa ketahuan.
+`--expect-rules-sha` takes a hex prefix (min 8 chars) and exits with code 2 on mismatch,
+so a modified ruleset cannot be used silently.
 
-## Isi
+## Contents
 
-| File | Cakupan |
+| Path | Meaning |
 |---|---|
-| `rules/php.yaml` | eksekusi kode, decoder, obfuscation, marker kit, nama variabel |
-| `rules/wordpress.yaml` | auto-login, cookie gate, cloaking, `.htaccess`, sitemap palsu, updater palsu |
-| `rules/structural.yaml` | PHP di uploads, `wp-config.php` di folder plugin, nama file acak, ekstensi ganda |
+| `rules/php.yaml` | code execution, decoders, obfuscation, kit markers, random identifiers |
+| `rules/wordpress.yaml` | auto-login, cookie gate, cloaking, `.htaccess`, fake sitemap/updater |
+| `rules/structural.yaml` | PHP in uploads, `wp-config.php` inside plugins, random file names, double extensions |
+| `wpcore/<version>.json` | WordPress core md5 manifest |
+| `wpcore/plugins/<slug>.json` | plugin sha256 manifest (also makes files trusted) |
+| `wpcore/themes/<slug>.json` | theme sha256 manifest |
+| `VERSION` | ruleset date |
+| `SHA256SUMS` | per-file hashes + combined fingerprint (`rules: N rule | sha256 …`) |
 
-Skema per rule (lihat juga `tools/validate.py`):
+Rule schema:
 
 ```yaml
 - id: PHP-EVAL-INPUT
-  kind: regex          # regex | path | bytes | name | vars
-  severity: critical   # low | medium | high | critical
+  kind: regex            # regex | path | bytes | name | vars
+  severity: critical     # low | medium | high | critical
   types: [".php"]
   pattern: |-
     ...
-  requires: ["eval("]  # opsional: semua substring wajib ada
-  raw: true            # opsional: cocokkan teks mentah (sebelum decode)
-  first_party: true    # opsional: lewati di plugins/themes/vendor
-  any_zone: true       # opsional: tetap dinilai di zona third-party
-  same_var: true       # opsional: variabel harus benar-benar dipanggil
+  requires: ["eval("]    # optional: all substrings must exist
+  raw: true              # optional: match raw text (before fold/decode)
+  first_party: true      # optional: skip inside plugins/themes/vendor
+  any_zone: true         # optional: keep evaluating in third-party zones
+  same_var: true         # optional: the assigned variable must really be called
   why: "short English explanation"
-  samples: { bad: "...", good: "..." }   # wajib untuk kind regex
+  samples: { bad: "...", good: "..." }   # required for kind: regex
 ```
 
-## Versi
+## Manifests
 
-- Tag git: `vYYYY.MM.DD`
-- `VERSION` berisi tanggal ruleset
-- `SHA256SUMS` berisi hash per file + sidik jari gabungan yang dicetak biner
-  (`rules: 65 rule | sha256 ...`)
+Generated on a machine with internet, never on production:
 
-## Validasi
+```bash
+python tools/fetch_wp_checksums.py 6.4.3 --out wpcore
+python tools/fetch_plugin_checksums.py --slug wordfence --kind plugins --out wpcore
+python tools/fetch_plugin_checksums.py --zip wpforms.1.9.2.zip --kind plugins --out wpcore
+```
+
+Then `python tools/sync.py` to copy `wpcore/` + `rules/` and refresh `SHA256SUMS`.
+
+## Validate
 
 ```bash
 pip install pyyaml
 python tools/validate.py
 ```
 
-CI (`.github/workflows/validate.yml`) menjalankan validasi ini pada setiap push/PR.
-Untuk sinkron dari repo utama: `python tools/sync.py` (menyalin YAML + memperbarui `SHA256SUMS`/`VERSION`).
+Checks: `version: 1`, unique ids, valid kind/severity, required fields, every regex rule has
+`bad` and `good` samples, manifests are well-formed, and the combined fingerprint matches
+`SHA256SUMS`. CI runs the same script on every push/PR.
 
-## Lisensi
+## Release
 
-MIT. Rules ditulis dari analisis korpus insiden (payload judol/webshell WordPress) dan
-perilaku pemindaian publik; tidak memuat kode berlisensi proprietary.
+```bash
+python tools/sync.py --version YYYY.MM.DD
+git add -A && git commit -m "ruleset YYYY.MM.DD"
+git tag vYYYY.MM.DD && git push origin main --tags
+```
+
+## License
+
+MIT. Rules were derived from incident artefacts (gambling SEO / PHP webshell campaigns on
+WordPress) and public scan behaviour; no proprietary code is included.
