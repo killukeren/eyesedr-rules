@@ -19,7 +19,7 @@ def fingerprint(paths):
     h = hashlib.sha256()
     count = 0
     for p in paths:
-        data = open(p, "rb").read()
+        data = open(p, "rb").read().replace(b"\r\n", b"\n")
         h.update(os.path.basename(p).encode())
         h.update(b"\0")
         h.update(data)
@@ -74,10 +74,10 @@ def main():
     count, fp = fingerprint(copied)
     lines = ["# sha256 per file", ""]
     for p in copied:
-        h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        h = hashlib.sha256(open(p, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
         lines.append("%s  rules/%s" % (h, os.path.basename(p)))
     for p in sorted(wp_files):
-        h = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        h = hashlib.sha256(open(p, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
         lines.append("%s  wpcore/%s" % (h, os.path.relpath(p, dst_wp).replace("\\", "/")))
     lines += ["", "# fingerprint gabungan (kunci --expect-rules-sha)", "rules: %d rule | sha256 %s" % (count, fp), ""]
     with open(os.path.join(root, "SHA256SUMS"), "w", encoding="utf-8") as fh:

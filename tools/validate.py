@@ -24,7 +24,7 @@ def fingerprint(paths):
     h = hashlib.sha256()
     count = 0
     for p in paths:
-        data = open(p, "rb").read()
+        data = open(p, "rb").read().replace(b"\r\n", b"\n")
         h.update(os.path.basename(p).encode())
         h.update(b"\0")
         h.update(data)

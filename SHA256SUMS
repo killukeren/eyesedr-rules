@@ -1,8 +1,8 @@
 # sha256 per file
 
-6d4e0c894c459b6daa970d054f75a667b4ad1ea66205a76bc5c0a8d60f204b25  rules/php.yaml
-0e494877e8d43cdc58d56e1edc0b0f1ed311dcbb1785d45c00250ae812ca38fd  rules/structural.yaml
-46661da68c071b481ae9994072b9ae186a42bfff08696ab61cabf0e371432451  rules/wordpress.yaml
+600fbe005059ff6a172b5f66f81a456f8ef0f74dfe6b816f858f091f64449dbf  rules/php.yaml
+2e047169f1488e866a072d913da657e212a97e9fac1ab803511e7355f0f232b2  rules/structural.yaml
+a03a894d3f1a5e343cd829a710616cb206819192b92d315fab05405fa3e4ca9a  rules/wordpress.yaml
 
 # fingerprint gabungan (kunci --expect-rules-sha)
-rules: 65 rule | sha256 695f560e1f9472ae56c078159cb4653171a163c35b137597dd7e15ea0cb9f5f7
+rules: 65 rule | sha256 42679c985df64e9d6e34367aa5cc969575a843fbe52c4035030abf37df9ccf9d
