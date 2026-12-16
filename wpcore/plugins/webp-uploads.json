@@ -1,0 +1,16 @@
+{
+"slug": "webp-uploads",
+"version": "2.7.1",
+"files": {
+"deprecated.php": "004a3c32fb40b29eb962966e6782b54882a752a7c5d38853b206e10628965e65",
+"helper.php": "f35c0236882981fda0c8555277e10fe36ea57299ec0a0dd370bc7a5690061055",
+"hooks.php": "4f0dbf4a9bc64c1c65e9ff7a3ddee778a98a24e9b87c5d689926fae874feb230",
+"image-edit.php": "64e46ea5408f141cb2b72bc21795f7ec8410068929dd31bb8d909908c03b203b",
+"load.php": "f1a278627727c674f4c0f7f2b2032d2ad86a2a8ac43798efd55520e4e4cd38ff",
+"picture-element.php": "abd58428de1d3b35ab158aed853f1e9973bb108c1fe9db78caa5e040b8265ae5",
+"readme.txt": "7ae8fa71128a5c412eee0139dbec3c965a36731b40b4b3cca30cb7cf1aa78d88",
+"rest-api.php": "2349014230abfa3827c98f23effa41b07e9b045017f28432d9e342f75fce0074",
+"settings.php": "f7735ae8ce72b2851cc4575fee627c7223b2618d48cdf9282c8eff417d45ff9a",
+"uninstall.php": "58e1871788c61ba339e6c8cee63812dd78b489f9d80221ca04deea6914206e22"
+}
+}
