@@ -1,0 +1,115 @@
+version: 1
+rules:
+  - id: WP-PHP-IN-UPLOADS
+    kind: path
+    severity: critical
+    contains: ["/uploads/"]
+    exts: [".php", ".phtml", ".phar", ".php5", ".php7", ".inc"]
+    why: "PHP file inside the uploads directory"
+
+  - id: WP-MU-PLUGIN-PHP
+    kind: path
+    severity: low
+    contains: ["/mu-plugins/"]
+    exts: [".php"]
+    why: "must-use plugin present: confirm it is expected"
+
+  - id: FILE-PHP-IN-IMAGE
+    kind: bytes
+    severity: high
+    exts: [".jpg", ".jpeg", ".png", ".gif", ".ico", ".svg", ".webp"]
+    substrings: ["<?php", "<?=$"]
+    why: "PHP code inside an image file"
+
+  - id: NAME-RANDOM
+    kind: name
+    severity: medium
+    exts: [".php", ".phtml", ".phar", ".inc", ".zip"]
+    random: true
+    why: "random-looking file name (hex / alnum mix)"
+    guard:
+      not_path:
+        - "/vendor/"
+        - "/node_modules/"
+        - "/wp-includes/"
+        - "/languages/"
+        - "/assets/"
+        - "/static/"
+
+  - id: NAME-RANDOM-IN-WPCONTENT
+    kind: name
+    severity: high
+    exts: [".php", ".phtml", ".phar"]
+    contains: ["/wp-content/"]
+    random: true
+    why: "randomly named PHP inside wp-content (webshell / loader)"
+
+  - id: NAME-NUMERIC-THIRD-PARTY
+    kind: name
+    severity: high
+    exts: [".php"]
+    contains: ["/themes/", "/plugins/"]
+    pattern: |-
+      ^[0-9]{6,10}\.php$
+    why: "numeric PHP file name inside theme/plugin"
+
+  - id: NAME-DOUBLE-EXT
+    kind: name
+    severity: high
+    exts: [".php", ".jpg", ".png", ".txt", ".inc"]
+    pattern: |-
+      \.php\.(?:php|jpg|jpe?g|png|gif|txt|inc)$
+    why: "double extension (e.g. .php.php / shell.php.jpg)"
+
+
+  - id: PLUGIN-WPCONFIG
+    kind: path
+    severity: critical
+    names: ["wp-config.php"]
+    contains: ["/plugins/", "/themes/"]
+    why: "wp-config.php inside a plugin/theme folder (never legitimate)"
+
+  - id: NAME-DIGIT-SUFFIX
+    kind: name
+    severity: high
+    exts: [".php"]
+    pattern: |-
+      [-.]\d{7,}\.php$
+    why: "PHP file name ends with a long numeric suffix (auto-generated kit file)"
+
+  - id: LAR-ENV-IN-PUBLIC
+    kind: path
+    severity: critical
+    contains: ["/public/.env"]
+    why: "environment file inside the web root"
+
+  - id: LAR-PHP-IN-PUBLIC
+    kind: path
+    severity: high
+    contains: ["/public/"]
+    exts: [".php"]
+    why: "unexpected PHP inside public/ (other than index.php)"
+    guard:
+      unless:
+        - vendor/autoload
+        - bootstrap/app
+
+  - id: LAR-APP-DEBUG-TRUE
+    kind: regex
+    severity: high
+    types: [".env"]
+    names: [".env"]
+    why: "APP_DEBUG enabled in production"
+    pattern: |-
+      APP_DEBUG\s*=\s*true
+    guard:
+      unless:
+        - APP_ENV=local
+        - APP_ENV=development
+    samples:
+      bad: |-
+        APP_ENV=production
+        APP_DEBUG=true
+      good: |-
+        APP_ENV=production
+        APP_DEBUG=false

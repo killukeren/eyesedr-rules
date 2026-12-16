@@ -1,0 +1,217 @@
+version: 1
+rules:
+  - id: WP-AUTHBYPASS
+    kind: regex
+    severity: critical
+    types: [".php"]
+    why: "request-gated administrator auto-login (wp_set_auth_cookie)"
+    pattern: |-
+      (?:\$_(?:GET|POST|REQUEST))[\s\S]{0,500}?wp_set_auth_cookie|wp_set_auth_cookie[\s\S]{0,500}?(?:\$_(?:GET|POST|REQUEST))
+    samples:
+      bad: |-
+        if(isset($_GET['al'])){ wp_set_auth_cookie($u[0]->ID,true,false); }
+      good: |-
+        function login() { wp_set_auth_cookie($id); }
+
+  - id: WP-AUTOLOGIN-SHELL
+    kind: regex
+    severity: critical
+    types: [".php"]
+    why: "login shell file: wp-load + wp_set_auth_cookie"
+    pattern: |-
+      wp_set_auth_cookie
+    requires: ["wp-load.php"]
+    samples:
+      bad: |-
+        include 'wp-load.php'; wp_set_auth_cookie($u[0]);
+      good: |-
+        wp_signon($creds);
+
+  - id: WP-COOKIE-GATE
+    kind: regex
+    severity: critical
+    types: [".php"]
+    why: "include/eval gated by a cookie (stub in an otherwise valid file)"
+    pattern: |-
+      isset\s*\(\s*\$_COOKIE[^)]{0,40}\)[\s\S]{0,260}?(?:include|require|eval)\s*\(
+    samples:
+      bad: |-
+        if(isset($_COOKIE["imgme"])){$i="/x/yt2.png";include($i);exit;}
+      good: |-
+        if(isset($_COOKIE['a'])){ echo 1; }
+
+  - id: WP-CLOAK
+    kind: regex
+    severity: high
+    types: [".php"]
+    why: "cloaking: bot user-agent plus remote content"
+    requires: ["file_get_contents"]
+    pattern: |-
+      HTTP_USER_AGENT[\s\S]{0,400}?(?:googlebot|bingbot|adsense|slurp|yandex)
+    samples:
+      bad: |-
+        $ua = $_SERVER['HTTP_USER_AGENT']; if (stripos($ua,'Googlebot')!==false) { echo file_get_contents($lp); }
+      good: |-
+        $ua = $_SERVER['HTTP_USER_AGENT']; echo $ua;
+
+  - id: WP-HEXCONST
+    kind: regex
+    severity: high
+    types: [".php"]
+    why: "blockchain contract address constant (EtherHiding C2)"
+    pattern: |-
+      define\s*\(\s*['"][A-Z_]{2,12}['"]\s*,\s*['"]0x[0-9a-f]{6,}
+    samples:
+      bad: |-
+        define("API", "0xd2c18e0b");
+      good: |-
+        define("ABSPATH", "/var/www/");
+
+  - id: WP-CFG-PREPEND
+    kind: regex
+    severity: high
+    types: [".htaccess", ".ini"]
+    why: "auto_prepend/append_file (loads a shell on every request)"
+    pattern: |-
+      auto_(?:prepend|append)_file
+    guard:
+      # blok Wordfence sah memakai auto_prepend_file; buang barisnya, sisa baris tetap dinilai
+      ignore_lines:
+        - wordfence
+    samples:
+      bad: |-
+        php_value auto_prepend_file "/var/www/x/wp-content/3896a953.php"
+      good: |-
+        Options -Indexes
+
+  - id: WP-CFG-GRANT
+    kind: regex
+    severity: high
+    types: [".htaccess"]
+    why: "opens PHP execution via web server config"
+    pattern: |-
+      FilesMatch[^>]{0,40}\.php[\s\S]{0,300}?(?:Require all granted|Order allow,deny)
+    samples:
+      bad: |-
+        <FilesMatch "\.php$"> Require all granted </FilesMatch>
+      good: |-
+        RewriteEngine On
+
+  - id: LAR-RAW-SQL
+    kind: regex
+    severity: high
+    types: [".php"]
+    why: "raw SQL built from request input"
+    pattern: |-
+      (?:DB::raw|whereRaw|orderByRaw|selectRaw|havingRaw)\s*\(\s*[^,\n)]*(?:\$request\b|request\s*\(|\$_)
+    samples:
+      bad: |-
+        DB::raw($request->input('a'));
+      good: |-
+        DB::raw('select 1');
+
+  - id: LAR-UNSERIALIZE
+    kind: regex
+    severity: high
+    types: [".php"]
+    why: "unserialize of request input (object injection)"
+    pattern: |-
+      \bunserialize\s*\([^;\n]{0,80}?(?:\$request\b|request\s*\(|\$_)
+    samples:
+      bad: |-
+        unserialize($request->input('b'));
+      good: |-
+        unserialize($cache);
+
+  - id: LAR-BLADE-RAW
+    kind: regex
+    severity: medium
+    types: [".blade.php"]
+    why: "unescaped request data in Blade template"
+    pattern: |-
+      \{!!\s*(?:\$request|request\s*\(|old\s*\()
+    samples:
+      bad: |-
+        {!! $request->input('a') !!}
+      good: |-
+        {{ $request->input('a') }}
+
+  - id: LAR-GUARDED-EMPTY
+    kind: regex
+    severity: low
+    types: [".php"]
+    why: "mass assignment not restricted"
+    pattern: |-
+      \$guarded\s*=\s*\[\s*\]
+    samples:
+      bad: |-
+        $guarded = [];
+      good: |-
+        $guarded = ['id'];
+
+  - id: NODE-CMD-INPUT
+    kind: regex
+    severity: critical
+    types: [".js", ".mjs", ".ts"]
+    why: "OS command from request input"
+    pattern: |-
+      \b(?:exec|execSync|spawn|spawnSync)\s*\([^;\n]{0,160}?\breq\.(?:body|query|params|headers|cookies)
+    samples:
+      bad: |-
+        exec(req.body.cmd);
+      good: |-
+        exec('ls -la');
+
+  - id: NODE-EVAL-INPUT
+    kind: regex
+    severity: critical
+    types: [".js", ".mjs", ".ts"]
+    why: "eval over request input"
+    pattern: |-
+      (?:\beval\s*\(|new\s+Function\s*\(|vm\.runIn\w+\s*\()[^;\n]{0,160}?\breq\.(?:body|query|params|headers|cookies)
+    samples:
+      bad: |-
+        eval(req.query.code);
+      good: |-
+        eval('1+1');
+
+  - id: NODE-EVAL-DECODE
+    kind: regex
+    severity: high
+    types: [".js", ".mjs", ".ts"]
+    why: "eval over base64 payload"
+    pattern: |-
+      \beval\s*\(\s*(?:atob\s*\(|Buffer\.from\s*\()
+    samples:
+      bad: |-
+        eval(atob('ZWNobw=='));
+      good: |-
+        $x = atob('ZWNobw==');
+
+  - id: NODE-LIFECYCLE
+    kind: regex
+    severity: high
+    types: [".json"]
+    names: ["package.json"]
+    why: "install lifecycle script downloads or executes code"
+    pattern: |-
+      "(?:pre|post)?(?:install|prepare)"\s*:\s*"[^"]*(?:curl|wget|node\s+-e|powershell|https?://)
+    samples:
+      bad: |-
+        {"scripts":{"postinstall":"curl -s | sh"}}
+      good: |-
+        {"scripts":{"postinstall":"node ./scripts/build.js"}}
+
+  - id: WP-FAKE-SITEMAP
+    kind: regex
+    severity: medium
+    types: [".php"]
+    why: "fake sitemap provider injecting spam links (first-party code)"
+    first_party: true
+    pattern: |-
+      class\s+\w*Sitemap\w*[\s\S]{0,400}?home_url
+    samples:
+      bad: |-
+        class Custom_Sitemap_Provider { public function g(){ return home_url('/blog-sitemap.xml'); } }
+      good: |-
+        class Foo { public function g(){ return 1; } }

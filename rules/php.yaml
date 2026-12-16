@@ -1,0 +1,505 @@
+version: 1
+rules:
+  - id: PHP-EVAL-INPUT
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval/assert over request input"
+    pattern: |-
+      \b(?:eval|assert)\s*\([^;]{0,200}?\$_(?:GET|POST|REQUEST|COOKIE|FILES|SERVER)
+    samples:
+      bad: |-
+        eval($_POST['x']);
+      good: |-
+        echo $_POST['x'];
+
+  - id: PHP-CMD-INPUT
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    first_party: true
+    why: "OS command from request input"
+    pattern: |-
+      \b(?:system|exec|shell_exec|passthru|popen|proc_open)\s*\([^;]{0,200}?\$_(?:GET|POST|REQUEST|COOKIE|FILES|SERVER)
+    samples:
+      bad: |-
+        system($_GET['c']);
+      good: |-
+        $x = exec_status();
+
+  - id: PHP-EVAL-DECODE
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval over decoded payload (base64/zlib)"
+    pattern: |-
+      \b(?:eval|assert)\s*\(\s*@?\s*(?:base64_decode|gzinflate|gzuncompress|str_rot13|hex2bin)\s*\(
+    samples:
+      bad: |-
+        eval(base64_decode($u));
+      good: |-
+        $s = base64_decode('Zm9v');
+
+  - id: PHP-INPUT-CALL
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "request value called as a function"
+    pattern: |-
+      \$_(?:GET|POST|REQUEST|COOKIE)\s*\[[^\]\n]{0,60}\]\s*\(
+    samples:
+      bad: |-
+        $_GET['f']('ls');
+      good: |-
+        echo $_GET['f'];
+
+  - id: PHP-INC-INPUT
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "include from request input"
+    first_party: true
+    pattern: |-
+      \b(?:include|require)(?:_once)?\b[^;\n]{0,80}?\$_(?:GET|POST|REQUEST|COOKIE)
+    samples:
+      bad: |-
+        include $_GET['p'];
+      good: |-
+        include 'x.php';
+
+  - id: PHP-OBF-CHR
+    kind: regex
+    severity: medium
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "string built from chained chr() calls"
+    pattern: |-
+      (?:chr\s*\(\s*\d+\s*\)\s*\.\s*){6,}
+    samples:
+      bad: |-
+        $s = chr(101).chr(118).chr(97).chr(108).chr(40).chr(41).chr(59);
+      good: |-
+        $s = 'abc';
+
+  - id: PHP-ESCAPE-OBF
+    kind: regex
+    severity: high
+    raw: true
+    first_party: true
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "string literal encoded with mixed octal/hex escapes"
+    pattern: |-
+      ["'](?:\\[0-7]{1,3}|\\x[0-9a-f]{2})(?:[^"'\n]{0,60})(?:\\[0-7]{1,3}|\\x[0-9a-f]{2}){2,}
+    samples:
+      bad: |-
+        @ini_set("\155\145\x6d\157\162\x79\137\154\151\155\151\164", -1);
+      good: |-
+        echo "cafe";
+
+  - id: PHP-ESCAPE-VARNAME
+    kind: regex
+    severity: critical
+    raw: true
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "variable name assembled from escape sequences"
+    pattern: |-
+      \$\{\s*["'](?:\\[0-7]{1,3}|\\x[0-9a-f]{2})
+    samples:
+      bad: |-
+        ${"\107\114\x4f\102\101\114\x53"}["x"] = "y";
+      good: |-
+        ${$name} = 'v';
+
+  - id: PHP-UNICODE-ESC
+    kind: regex
+    severity: high
+    raw: true
+    first_party: true
+    types: [".php", ".phtml", ".phar", ".inc", ".js", ".mjs"]
+    why: "string encoded with repeated unicode escapes"
+    pattern: |-
+      (?:\\u[0-9a-fA-F]{4}|\\u\{[0-9a-fA-F]{1,6}\}){3,}
+    samples:
+      bad: |-
+        eval("\u0065\u0076\u0061\u006c");
+      good: |-
+        echo "caf\u00e9";
+
+  - id: PHP-ENTITY-OBF
+    kind: regex
+    severity: high
+    raw: true
+    first_party: true
+    types: [".php", ".phtml", ".phar", ".inc", ".js", ".html", ".htm"]
+    why: "string encoded with repeated HTML numeric entities"
+    pattern: |-
+      (?:&#x[0-9a-fA-F]{2,5};|&#[0-9]{2,5};){4,}
+    samples:
+      bad: |-
+        $x = "&#101;&#118;&#97;&#108;&#40;";
+      good: |-
+        <p>&#8217;quoted&#8217;</p>
+
+  - id: PUNYCODE-DOMAIN
+    kind: regex
+    severity: medium
+    raw: true
+    types: [".php", ".phtml", ".js", ".mjs", ".html", ".htm", ".txt"]
+    why: "punycode domain (xn--) present in code"
+    pattern: |-
+      xn--[a-z0-9]{2,}
+    samples:
+      bad: |-
+        $u = "https://xn--p1ai-b4a.example/lp";
+      good: |-
+        $u = "https://example.com/lp";
+
+  - id: PHP-ALT-DECODER
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "alternative decoder (base32/uud/rot13/hex/gz/openssl) leading to eval"
+    requires: ["eval("]
+    pattern: |-
+      \b(?:base32_decode|convert_uudecode|str_rot13|hex2bin|gzdecode|gzuncompress|gzinflate|openssl_decrypt)\s*\(
+    samples:
+      bad: |-
+        eval(gzinflate(base64_decode($x)));
+      good: |-
+        $x = strlen($y);
+
+  - id: PHP-ROT13-LITERAL
+    kind: regex
+    severity: medium
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "str_rot13 applied to a literal (obfuscation layer)"
+    pattern: |-
+      str_rot13\s*\(\s*['"]
+    samples:
+      bad: |-
+        $x = str_rot13('riny($_CBFG)');
+      good: |-
+        $x = str_rot13($y);
+
+
+  - id: MARKER-COMMENT-RANDOM
+    kind: regex
+    severity: high
+    raw: true
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "random HTML comment marker before PHP open tag (kit signature)"
+    pattern: |-
+      ^<!--[A-Za-z0-9]{6,12}-->[\s\S]{0,12}<\?php
+    samples:
+      bad: |-
+        <!--vCswfU5O-->
+        <?php echo 1;
+      good: |-
+        <!-- normal comment -->
+        <?php echo 1;
+
+  - id: PHP-COOKIE-ARITH
+    kind: regex
+    severity: high
+    raw: true
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "cookie name computed arithmetically (evasion, e.g. $_COOKIE[-71+71])"
+    pattern: |-
+      isset\s*\(\s*\$_COOKIE\[[^\]]{0,24}[-+][^\]]{0,24}\]\)
+    samples:
+      bad: |-
+        if (isset($_COOKIE[-71+71]) && isset($_COOKIE[64-63])) {}
+      good: |-
+        if (isset($_COOKIE['comment_author'])) {}
+
+  - id: PHP-SCRIPT-INJECT
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "assembled <script> echoed on wp_footer (spam injector)"
+    pattern: |-
+      wp_footer[\s\S]{0,900}?echo[^;]{0,160}?<\s*script
+    samples:
+      bad: |-
+        add_action('wp_footer', function(){ $s = "al" . "ert(1)"; echo "<script>" . $s . "</script>"; });
+      good: |-
+        add_action('wp_footer', function(){ echo "<p>footer</p>"; });
+
+  - id: PLUGIN-REMOTE-UPDATER
+    kind: regex
+    severity: high
+    any_zone: true
+    types: [".php"]
+    why: "plugin claims remote update feed (fake updater / backdoor conduit)"
+    pattern: |-
+      Plugin Name[\s\S]{0,6000}?pre_set_site_transient_update_plugins[\s\S]{0,1500}?(?:wp_remote_get|file_get_contents)
+    samples:
+      bad: |-
+        /* Plugin Name: X */ add_filter('pre_set_site_transient_update_plugins', function($t){ $r = wp_remote_get('http://x'); return $t; });
+      good: |-
+        /* Plugin Name: X */ add_action('init', function(){});
+
+
+  - id: PHP-ESCAPED-OPEN-TAG
+    kind: regex
+    severity: critical
+    raw: true
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "escaped PHP open tag assembled at runtime (payload builder)"
+    pattern: |-
+      (?:\\x3c|\\074)(?:\\x3f|\\077)(?:\\x70|\\160)(?:\\x68|\\150)
+    samples:
+      bad: |-
+        $pointer = "\x3c\x3f\x70\x68p " . base64_decode($x);
+      good: |-
+        echo "<?php marker";
+
+  - id: PHP-PREG-E
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "preg_replace with /e modifier (code execution)"
+    pattern: |-
+      preg_replace\s*\(\s*['"][^'"]{0,40}/[a-z]*e[a-z]*['"]
+    samples:
+      bad: |-
+        preg_replace('/.*/e', $x, 'y');
+      good: |-
+        preg_replace('/a/', 'b', $x);
+
+  - id: PHP-CALLUSERFUNC
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "request data passed as callback"
+    pattern: |-
+      \bcall_user_func(?:_array)?\s*\([^;\n]{0,120}?\$_(?:GET|POST|REQUEST|COOKIE|FILES|SERVER)
+    samples:
+      bad: |-
+        call_user_func($_REQUEST['cb']);
+      good: |-
+        call_user_func('trim', $x);
+
+  - id: PHP-INC-FILES
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "include of an uploaded file"
+    pattern: |-
+      \b(?:include|require)(?:_once)?\b[^;\n]{0,80}?\$_FILES
+    samples:
+      bad: |-
+        require $_FILES['up']['tmp_name'];
+      good: |-
+        require 'x.php';
+
+  - id: PHP-CREATE-FUNCTION
+    kind: regex
+    severity: medium
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "create_function (legacy dynamic code)"
+    pattern: |-
+      \bcreate_function\s*\(
+    samples:
+      bad: |-
+        create_function('$a', 'return $a;');
+      good: |-
+        $f = fn($a) => $a;
+
+  - id: PHP-EVAL-FUNCVAR
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval over a call routed through a variable function"
+    pattern: |-
+      \b(?:eval|assert)\s*\(\s*\$\w+\s*\(
+    samples:
+      bad: |-
+        eval($f('x'));
+      good: |-
+        eval('1+1');
+
+  - id: PHP-EVAL-CONCAT
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval over an assembled PHP block (dropper)"
+    pattern: |-
+      \b(?:eval|assert)\s*\(\s*["']\?>["']\s*\.
+    samples:
+      bad: |-
+        Eval("?>" . $script);
+      good: |-
+        echo "?>";
+
+  - id: PHP-EVAL-REMOTE
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval over content fetched remotely"
+    pattern: |-
+      \b(?:eval|assert)\s*\([^;]{0,300}?(?:file_get_contents|curl_exec|fopen)\b
+    samples:
+      bad: |-
+        eval(file_get_contents($u));
+      good: |-
+        echo file_get_contents($u);
+
+  - id: PHP-FUNC-INDIRECT
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    first_party: true
+    why: "dangerous function name assembled then called"
+    same_var: true
+    pattern: |-
+      \$\w+\s*=\s*['"](?:file_get_contents|curl_exec|fsockopen|shell_exec|system|exec|passthru|popen|base64_decode|gzuncompress|gzinflate|eval|assert)['"]
+    samples:
+      bad: |-
+        $fgc = "f" . "i" . "l" . "e_get_contents";
+      good: |-
+        $fgc = "some_value";
+
+  - id: PHP-CHR-STRSPLIT
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "chr decoder over 3-digit chunks (str_split)"
+    pattern: |-
+      str_split\s*\([^)\n]{0,60},\s*3\s*\)
+    samples:
+      bad: |-
+        foreach (str_split($s, 3) as $c) { $o .= chr($c); }
+      good: |-
+        str_split($s);
+
+  - id: PHP-INTARRAY
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "large numeric array with decoder (encoded payload)"
+    pattern: |-
+      \[[0-9]{1,3}(?:\s*,\s*[0-9]{1,3}){40,}
+    requires: ["implode"]
+    samples:
+      bad: |-
+        $a = [115,101,116,95,116,105,109,101,95,108,105,109,105,116,40,48,41,59,13,10,101,114,114,111,114,95,114,101,112,111,114,116,105,110,103,40,48,41,59,13,10,64];
+      good: |-
+        $a = [1,2,3];
+
+  - id: PHP-CIPHER-REMAP
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "character remap cipher (obfuscated drop-in)"
+    pattern: |-
+      strpos\s*\(\s*\$\w+\s*,\s*\$\w+\[\$\w+\]\s*\)
+    samples:
+      bad: |-
+        $p = strpos($t, $e[$j]);
+      good: |-
+        $p = strpos($t, 'x');
+
+  - id: PHP-INC-ABS
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "include of an absolute path outside the project"
+    pattern: |-
+      (?:include|require)(?:_once)?\s*\(?\s*['"]/(?:var|home|srv|www)
+    samples:
+      bad: |-
+        include "/var/www/x.php";
+      good: |-
+        include "x.php";
+
+  - id: PHP-B64CHAIN
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "eval of a variable decoded from base64"
+    pattern: |-
+      \b(?:eval|assert)\s*\(\s*\$(?:\w+)\s*\)?
+    requires: ["base64_decode"]
+    samples:
+      bad: |-
+        eval($code);
+      good: |-
+        $s = base64_decode('Zm9v');
+
+  - id: PHP-CRED-CMP
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "hardcoded login credentials compared with request data"
+    requires: ["session_start"]
+    pattern: |-
+      \$_(?:POST|GET)\[['"](?:user|pass|username|password)['"]\]
+    samples:
+      bad: |-
+        if ($_POST['password'] === $p) { $ok = 1; }
+      good: |-
+        $x = 1;
+
+  - id: PHP-DROPPER
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "dropper markers (php_uname), first-party code"
+    first_party: true
+    requires: ["php_uname"]
+    pattern: |-
+      \bphp_uname\s*\(|LD_PRELOAD
+    samples:
+      bad: |-
+        putenv("LD_PRELOAD=/tmp/x.so");
+      good: |-
+        $v = phpversion();
+
+  - id: VARS-RANDOM-OBF
+    kind: vars
+    severity: medium
+    types: [".php", ".phtml", ".phar", ".inc", ".js", ".mjs"]
+    min_count: 4
+    min_len: 6
+    first_party: true
+    why: "many randomly named variables (obfuscation)"
+
+  - id: VARS-LONG-IDENT
+    kind: vars
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc", ".js", ".mjs"]
+    min_count: 1
+    min_len: 20
+    why: "long randomly generated identifier"
+    guard:
+      not_path:
+        - "/vendor/"
+        - "/node_modules/"
+        - "/wp-includes/js/"
+
+  - id: PHP-PRELOAD
+    kind: regex
+    severity: critical
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "LD_PRELOAD injected (rootkit / dropper)"
+    pattern: |-
+      LD_PRELOAD
+    samples:
+      bad: |-
+        putenv("LD_PRELOAD=/tmp/x.so");
+      good: |-
+        $v = phpversion();
+
+  - id: PHP-CHR-INTCAST
+    kind: regex
+    severity: high
+    types: [".php", ".phtml", ".phar", ".inc"]
+    why: "chr decoder over 3-digit chunk, in a file that also evals"
+    requires: ["eval("]
+    pattern: |-
+      chr\s*\(\s*\(\s*int\s*\)
+    samples:
+      bad: |-
+        $s .= chr((int)$chunk);
+      good: |-
+        $s = chr(65);
