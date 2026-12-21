@@ -200,11 +200,12 @@ rules:
   - id: PHP-COOKIE-ARITH
     kind: regex
     severity: high
+    first_party: true
     raw: true
     types: [".php", ".phtml", ".phar", ".inc"]
     why: "cookie name computed arithmetically (evasion, e.g. $_COOKIE[-71+71])"
     pattern: |-
-      isset\s*\(\s*\$_COOKIE\[[^\]]{0,24}[-+][^\]]{0,24}\]\)
+      isset\s*\(\s*\$_COOKIE\[\s*-?\d+\s*[-+*]\s*\d+\s*\]\s*\)
     samples:
       bad: |-
         if (isset($_COOKIE[-71+71]) && isset($_COOKIE[64-63])) {}
@@ -214,13 +215,14 @@ rules:
   - id: PHP-SCRIPT-INJECT
     kind: regex
     severity: high
+    first_party: true
     types: [".php", ".phtml", ".phar", ".inc"]
     why: "assembled <script> echoed on wp_footer (spam injector)"
     pattern: |-
-      wp_footer[\s\S]{0,900}?echo[^;]{0,160}?<\s*script
+      \$\w+\s*=\s*"\("[\s\S]{0,900}?echo[^;\n]{0,160}?<\s*script|echo[^;\n]{0,160}?<\s*script[^;\n]{0,120}\.\s*\$script
     samples:
       bad: |-
-        add_action('wp_footer', function(){ $s = "al" . "ert(1)"; echo "<script>" . $s . "</script>"; });
+        $script = "(" . 'fu' . 'ncti' . "on" . "(){}"; echo "<script>" . $script . "</script>";
       good: |-
         add_action('wp_footer', function(){ echo "<p>footer</p>"; });
 

@@ -1,6 +1,6 @@
 # sha256 per file
 
-600fbe005059ff6a172b5f66f81a456f8ef0f74dfe6b816f858f091f64449dbf  rules/php.yaml
+5dff8b487fd79cbac24f0ef134a9e982358f9b12f6f556d44c8219f8d27f0fa4  rules/php.yaml
 2e047169f1488e866a072d913da657e212a97e9fac1ab803511e7355f0f232b2  rules/structural.yaml
 a03a894d3f1a5e343cd829a710616cb206819192b92d315fab05405fa3e4ca9a  rules/wordpress.yaml
 d30832212570cc34b94a308019279d86088510c69e0559f026bf21b156c18bbb  wpcore/7.2.json
@@ -24,4 +24,4 @@ c0519a065b10d357ada7128a264f4ebaecb66aecb25adce265e08c82572a4500  wpcore/plugins
 ec7a16de734ae2924950ddb6fb09c8be88354ff6775f75c21337515a1d436836  wpcore/plugins/wpforms-lite.json
 
 # fingerprint gabungan (kunci --expect-rules-sha)
-rules: 65 rule | sha256 42679c985df64e9d6e34367aa5cc969575a843fbe52c4035030abf37df9ccf9d
+rules: 65 rule | sha256 52097f843cd57db2985683c196f1e97564f1ceee6d1934b81b442118cc9aac78
