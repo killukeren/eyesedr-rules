@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.22
+- Manifests tema (13): envo-storefront, hestia, ipsum, magazinenp, onepress,
+  rectified-magazine, tech-review-blog, twentynineteen, twentytwentyfive,
+  twentytwentyfour, twentytwentyone, twentytwentythree, twentytwentytwo.
+  Catatan: hestia versinya tidak terbaca dari header zip (version "?"), manifest tetap
+  dipakai untuk trust; kalau update tema, regenerasi manifest.
+
 ## 2026.12.16
 - Manifests: core WordPress 7.2 (4,127 files) + 18 plugin wp.org (akismet, wordfence,
   wpforms-lite, contact-form-7, tablepress, otter-blocks, optimole-wp, webp-uploads,
